@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mind Match: Memory Pro</title>
+    <style>
+        body { background: #1a1a2e; color: white; font-family: sans-serif; display: flex; flex-direction: column; align-items: center; margin: 0; user-select: none; }
+        .menu, .game { display: flex; flex-direction: column; align-items: center; margin-top: 30px; }
+        h1 { color: #e94560; letter-spacing: 2px; }
+        .btn { padding: 15px 30px; margin: 10px; background: #e94560; border: none; color: white; cursor: pointer; border-radius: 5px; font-size: 18px; width: 220px; transition: 0.3s; font-weight: bold; }
+        .btn:hover { background: #ff4d6d; transform: scale(1.05); }
+        
+        #game-grid { display: grid; gap: 8px; margin-top: 15px; background: #16213e; padding: 15px; border-radius: 10px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .card { background: #0f3460; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; transition: 0.3s; border: 2px solid #16213e; }
+        .card.open { background: #ecf0f1; color: #2c3e50; transform: rotateY(180deg); }
+        .card.matched { background: #27ae60; cursor: default; border-color: #2ecc71; }
+        
+        #status-bar { font-size: 18px; margin-bottom: 15px; padding: 10px 20px; background: #0f3460; border-radius: 50px; }
+        .error-text { color: #e94560; font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div id="menu" class="menu">
+    <h1>MIND MATCH</h1>
+    <p>Eng yuqori daraja: <span id="current-lvl-text">1</span></p>
+    <button class="btn" onclick="startLevel(gridSizes[currentLevel])">O'YINNI BOSHLASH</button>
+    <button class="btn" style="background: #555;" onclick="alert('Xayr!')">CHIQISH</button>
+</div>
+
+<div id="game" class="game" style="display:none;">
+    <div id="status-bar">
+        Daraja: <span id="lvl-num">1</span> | 
+        Xatolar: <span id="err-num" class="error-text">0</span>/3
+    </div>
+    <div id="game-grid"></div>
+    <p style="font-size: 12px; color: #555; margin-top: 20px;">Reklama o'yinni bepul ushlab turishga yordam beradi</p>
+</div>
+
+<script>
+    // REKLAMA LINKINI SHU YERGA QO'YING
+    const MY_AD_LINK = "BU_YERGA_ADSTERRA_LINKINI_QUYASIZ";
+
+    const icons = ['🍎', '🍌', '🍇', '🍉', '🍓', '🍒', '🍍', '🥝', '🥑', '🍋', '🍐', '🌽', '🥕', '🥔', '🥜', '🌰', '🍯', '🍦', '🍩', '🍪', '🥨', '🍰', '🍫', '🍭', '🍮', '🍡', '🍧', '🍨', '🎂', '🍬'];
+    let currentLevel = 1, errors = 0, matchedPairs = 0;
+    let gridSizes = {1: 4, 2: 6, 3: 8}; // Darajalar: 4x4, 6x6, 8x8
+    let flipped = [], lockBoard = true;
+
+    // 1. Reklama ochish funksiyasi
+    function showAd() {
+        if(MY_AD_LINK !== "BU_YERGA_ADSTERRA_LINKINI_QUYASIZ") {
+            window.open(MY_AD_LINK, "_blank");
+        }
+    }
+
+    function startLevel(size) {
+        document.getElementById('menu').style.display = 'none';
+        document.getElementById('game').style.display = 'flex';
+        document.getElementById('lvl-num').innerText = currentLevel;
+        document.getElementById('err-num').innerText = errors;
+        
+        const grid = document.getElementById('game-grid');
+        grid.style.gridTemplateColumns = `repeat(${size}, 50px)`;
+        grid.innerHTML = '';
+        
+        let pairs = (size * size) / 2;
+        let selectedIcons = icons.slice(0, pairs);
+        let cards = [...selectedIcons, ...selectedIcons].sort(() => Math.random() - 0.5);
+        
+        matchedPairs = 0;
+        lockBoard = true; // Taymer tugaguncha bosish mumkin emas
+        
+        cards.forEach(icon => {
+            const card = document.createElement('div');
+            card.className = 'card open';
+            card.style.width = '50px'; card.style.height = '50px';
+            card.dataset.icon = icon;
+            card.innerText = icon;
+            card.onclick = () => flipCard(card);
+            grid.appendChild(card);
+        });
+
+        // 8 soniyalik yodlab olish vaqti
+        setTimeout(() => {
+            document.querySelectorAll('.card').forEach(c => { 
+                c.classList.remove('open'); 
+                c.innerText = ''; 
+            });
+            lockBoard = false;
+        }, 8000); 
+    }
+
+    function flipCard(card) {
+        if (lockBoard || card.classList.contains('open') || card.classList.contains('matched')) return;
+        card.classList.add('open');
+        card.innerText = card.dataset.icon;
+        flipped.push(card);
+        if (flipped.length === 2) checkMatch();
+    }
+
+    function checkMatch() {
+        lockBoard = true;
+        let [c1, c2] = flipped;
+
+        if (c1.dataset.icon === c2.dataset.icon) {
+            c1.classList.add('matched');
+            c2.classList.add('matched');
+            matchedPairs++;
+
+            // G'ALABA QOZONGANDA
+            if (matchedPairs === (gridSizes[currentLevel] * gridSizes[currentLevel]) / 2) {
+                setTimeout(() => {
+                    showAd(); // REKLAMA OCHILADI
+                    alert("Ajoyib! Xotirangiz juda kuchli. Keyingi darajaga o'tamiz!");
+                    currentLevel = currentLevel < 3 ? currentLevel + 1 : 1;
+                    startLevel(gridSizes[currentLevel]);
+                }, 500);
+            }
+            resetBoard();
+        } else {
+            errors++;
+            document.getElementById('err-num').innerText = errors;
+
+            // 3 TA XATO BO'LGANDA (YUTQAZISH)
+            if (errors >= 3) {
+                setTimeout(() => {
+                    showAd(); // REKLAMA OCHILADI
+                    alert("Yutqazdingiz! Xatolar soni 3 taga yetdi.");
+                    errors = 0;
+                    currentLevel = 1;
+                    document.getElementById('game').style.display = 'none';
+                    document.getElementById('menu').style.display = 'flex';
+                    document.getElementById('current-lvl-text').innerText = "1";
+                    resetBoard();
+                }, 500);
+                return;
+            }
+
+            setTimeout(() => {
+                c1.classList.remove('open');
+                c2.classList.remove('open');
+                c1.innerText = '';
+                c2.innerText = '';
+                resetBoard();
+            }, 1000);
+        }
+    }
+
+    function resetBoard() {
+        flipped = [];
+        lockBoard = false;
+    }
+</script>
+</body>
+</html>
